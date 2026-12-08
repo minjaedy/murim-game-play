@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101216">
+  <title>천마 · 3D 연무장</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="prototype3d/style.css">
+  <script type="importmap">{"imports":{"three":"./prototype3d/vendor/three.module.js"}}</script>
+</head>
+<body>
+  <main id="app">
+    <canvas id="battle3d" aria-label="회전하며 볼 수 있는 3D 전투 연무장" tabindex="0"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+    <header class="topbar">
+      <a class="brand" href="index.html"><span class="seal">천</span><span>천마<small>3D 연무장</small></span></a>
+      <div class="top-actions"><span class="prototype">동작 시제품</span><button id="modelOpen" class="quiet">모델 확인</button><a href="admin.html" class="quiet">관리자</a></div>
+    </header>
+    <section class="fighters" aria-label="대련 상태">
+      <div class="fighter hero"><div class="identity"><small>천마신교</small><strong>흑룡검객</strong><span id="heroHp">100</span></div><div class="hp"><i id="heroHpBar"></i></div><span id="heroState">대기</span></div>
+      <span class="versus">대련</span>
+      <div class="fighter enemy"><div class="identity"><small>혈영당</small><strong>가면 검객</strong><span id="enemyHp">100</span></div><div class="hp"><i id="enemyHpBar"></i></div><span id="enemyState">대기</span></div>
+    </section>
+    <div id="loading" role="status"><span class="loader"></span>연무장을 여는 중</div>
+    <div id="result" hidden><small>대련 종료</small><strong id="resultText"></strong><button id="resultReset">다시 대련</button></div>
+    <div class="scene-caption"><span class="dot"></span>흑월 연무장 <span class="separator">/</span> <span id="cameraLabel">자유 시점</span></div>
+    <section class="command-deck" aria-label="전투 조작">
+      <div class="deck-heading"><div><small>검법 수련</small><span id="eventText" aria-live="polite">검 끝이 향하는 곳에 뜻을 둔다</span></div><button id="resetScene" class="quiet">초기화</button></div>
+      <div class="skill-row">
+        <button id="action-slash" class="skill" data-action="slash"><kbd>1</kbd><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M10 52C17 19 37 9 55 9C43 17 25 32 10 52Z"/><path class="edge" d="M15 48L53 11M23 47L17 39"/></svg><span>천마일섬<small>회전 베기</small></span></button>
+        <button id="action-thrust" class="skill" data-action="thrust"><kbd>2</kbd><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M12 50L47 12L55 9L51 20L17 54Z"/><path class="edge" d="M8 43L22 56M11 54L6 60M27 29L33 34"/></svg><span>멸혼검<small>전진 찌르기</small></span></button>
+        <button id="action-dodge" class="skill" data-action="dodge"><kbd>3</kbd><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M24 13L43 9L35 28L51 29L19 55L29 34L12 34Z"/><path class="edge" d="M7 20L21 20M5 27L17 27"/></svg><span>혈영보<small>뒤로 회피</small></span></button>
+        <button id="action-guard" class="skill" data-action="guard"><kbd>4</kbd><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 7L52 15L49 38L32 57L15 38L12 15Z"/><path class="edge" d="M22 23L42 41M42 23L22 41"/></svg><span>철벽세<small>피해 경감</small></span></button>
+      </div>
+      <div class="deck-footer"><button id="autoCombat" aria-pressed="false"><span class="play-icon">▶</span> 자동 대련</button><label class="switch"><input id="enemyAI" type="checkbox"><span></span>상대 공격</label><div class="view-tools"><button id="closeCamera" aria-pressed="false">근접 시점</button><button id="resetCamera">시점 복원</button></div></div>
+    </section>
+    <div class="camera-hint">드래그 · 시점 회전 <span>스크롤 · 확대</span></div>
+  </main>
+  <dialog id="modelDialog">
+    <form method="dialog"><h2>3D 모델 확인</h2><button aria-label="닫기" class="dialog-close">×</button></form>
+    <p>GLB 파일을 이 기기에서 열어 형태와 포함된 애니메이션을 확인합니다.</p>
+    <label class="file-pick">GLB 파일 선택<input id="modelFile" type="file" accept=".glb,model/gltf-binary"></label>
+    <div id="modelViewport"></div><p id="modelStatus" role="status">현재 전투 캐릭터는 동작 검증용 모델입니다.</p>
+    <label id="clipControl" hidden>애니메이션<select id="modelClip"></select></label>
+  </dialog>
+  <script type="module" src="prototype3d/main.js"></script>
+</body>
+</html>
