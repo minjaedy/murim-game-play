@@ -1,0 +1,16 @@
+.beast-path{font-size:11px;color:#c9aa92;letter-spacing:.5px;margin:12px 0 6px}
+.beast-note{font-size:9px;color:#827b77;margin:0 0 18px}
+.beast-cards{display:grid;gap:12px}
+.beast-card{background:#131619;border:1px solid #ffffff12;border-radius:5px;overflow:hidden;transition:border-color .2s}
+.beast-card.selected{border-color:var(--beast-color)}
+.beast-art{height:175px;display:grid;place-items:center;color:#756a63;font-size:24px;letter-spacing:8px;background-color:#0c1014;background-repeat:no-repeat;background-size:400% 100%;background-position:center}
+.beast-info{padding:15px}
+.beast-info small{color:var(--beast-color);font-size:9px}
+.beast-info h3{display:inline-block;font-size:20px;font-weight:400;margin:9px 12px 5px 0}
+.beast-info strong{font-size:11px;color:#beab9d;font-weight:400}
+.beast-info p{font-size:10px;line-height:1.7;color:#938a83;margin:4px 0 14px}
+.beast-actions{display:flex;gap:7px;flex-wrap:wrap}
+.beast-actions button{background:#ffffff04;border:1px solid #ffffff20;border-radius:3px;font-size:10px;padding:8px 10px}
+.beast-actions button:hover{color:var(--beast-color);border-color:var(--beast-color)}
+#beastStatus{font-size:10px;color:#ad9180;min-height:16px}
+@media(max-width:700px){header nav{gap:12px;flex-wrap:wrap;height:auto;min-height:38px}header nav button{padding:8px 0}.beast-art{height:160px}}
