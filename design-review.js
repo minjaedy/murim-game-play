@@ -72,6 +72,8 @@ state.head=[1,2,3,4,5].includes(state.head)?state.head:1;
 state.hairColor=['black','brown','crimson','silver','white'].includes(state.hairColor)?state.hairColor:'black';state.moving=true;
 const images={},tiles={}, assetUrls={bg:'assets/monastery.webp',warriors:'assets/warriors.webp',parts:'assets/parts.webp',fx:'assets/fx-atlas-v2.webp',capes:'assets/capes.webp',katana:'assets/katana.webp',edges:'assets/edge-weapons.webp',final:'assets/slim-final.webp',heroHead:'assets/hero-head-v2.webp',hairStyles:'assets/hair-styles-v2.webp',beasts:'assets/beasts-v1.webp'};
 assetUrls.signatures='assets/martial-signatures-v1.png';
+assetUrls.spiritMaterials='assets/spirit-materials-v1.webp';
+for(const letter of ['a','b','c'])assetUrls['battlefields'+letter.toUpperCase()]=`assets/battlefields-${letter}-v1.webp`;
 for(let i=1;i<=4;i++){assetUrls['robe'+i]=`assets/varied-${i}.webp`;assetUrls['fixed'+i]=`assets/robe-${i}.webp`;}
 function loadImage(key,url){return new Promise(resolve=>{const im=new Image();im.onload=()=>{images[key]=im;resolve()};im.onerror=()=>{console.warn('asset unavailable',url);resolve()};im.src=(window.DESIGN_ASSETS||{})[url]||url;});}
 function tile(key,cols,rows,index,section=null){const cache=[key,cols,rows,index,section].join(':');if(tiles[cache])return tiles[cache];const im=images[key];if(!im)return null;const cw=im.width/cols,ch=im.height/rows;let x=(index%cols)*cw,y=Math.floor(index/cols)*ch,w=cw,h=ch;if(section==='blade'){x+=cw*.63;w=cw*.37;}const c=document.createElement('canvas');c.width=Math.ceil(w);c.height=Math.ceil(h);c.getContext('2d').drawImage(im,x,y,w,h,0,0,c.width,c.height);tiles[cache]=c;return c;}

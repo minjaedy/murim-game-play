@@ -6,7 +6,7 @@
  window.gameArt={
   ...window.createArtAssetControls({images,tiles,urls:assetUrls,onChange:()=>{if(window.designReady){buildGearCards();buildLineup();}}}),
   ready:()=>!!window.designReady,
-  outfit:original,weapon:weaponImage,special:index=>tile('signatures',2,2,index),
+  outfit:original,weapon:weaponImage,special:index=>tile('signatures',2,2,index),spiritFx:index=>tile('spiritMaterials',2,2,index),
   grip(tier,star){const im=prepare(tier,star),hand=im?.neckFree?.skinGrip,offset=1-(im?.feetBottom||1);return {x:hand?(hand[0]-.5)*.6:-.16,y:(hand?hand[1]-1:-.49)+offset};},
   eye(tier,star,head){const im=prepare(tier,star),hd=tile('hairStyles',5,1,clamp(head-1,0,4)),anchor=im?.neckFree?.neckAnchor||[0,0],offset=1-(im?.feetBottom||1),hw=hd?.width/hd?.height*.25||.15;return {x:hw*.075-.009+anchor[0]*.6,y:-1.129+anchor[1]+.25*.475+offset};},
   eyeAura:(...args)=>drawEyeAura(...args.slice(0,5))
@@ -17,6 +17,6 @@
   const timing=window.previewArtTiming?.(art,duration),control=['rain','spiritblades','flying','swordstorm'].includes(fx),large=['mind','rift','ultimate','combo','dragon','prison','final','inferno','eclipse'].includes(fx);
   const first=timing?.first??duration*.39;
   const hits=timing?.hits??(control?5:fx==='triple'?3:large?3:1),interval=timing?.interval??.2;
-  return window.characterMotion.drawPreview(cg,{robe:tier,robeStar:star,head,hairColor:state.hairColor,weapon:state.weapon,weaponStar},{x,y,h,time,fx,elapsed,first,lastHit:first+(hits-1)*interval,duration,hits,interval,hideWeapon:weaponTier===null});
+  return window.characterMotion.drawPreview(cg,{robe:tier,robeStar:star,head,hairColor:state.hairColor,weapon:state.weapon,weaponStar},{x,y,h,time,id:art?.id,fx,elapsed,first,lastHit:first+(hits-1)*interval,duration,hits,interval,hideWeapon:weaponTier===null});
  };
 })();

@@ -39,15 +39,16 @@ function renderCinematicScene(){
   hero(heroX-defend*20+Math.sin(counter*Math.PI)*35,ground,heroHeight,{fx:counter>0?'slash':undefined,elapsed:counter*1.3,first:.58,lastHit:.58,duration:1.3,hideWeapon:false});
   visual?.attack(g,{...options,layer:'front'});
   if(counter>.30&&counter<.75){const q=clamp((counter-.30)/.45);fx(0,420+ease(q)*190,ground-170,330,240,-.6,envelope(q)*.72);}
-  $('#caption').textContent=phase==='telegraph'?'전조':phase==='strike'?['철갑 진각','정화 돌진','청룡 낙뢰','봉황 강하'][index]:phase==='recover'?'반격':'';
+  $('#caption').textContent=phase==='telegraph'?'전조':phase==='strike'?['현무 빙해','기린 뇌광돌진','청룡 폭뢰숨결','봉황 화염강하'][index]:phase==='recover'?'반격':'';
  }else if(kind==='absorb'){
   const sourceX=695,sourceY=ground-190,fade=1-ease((p-.16)/.30);if(fade>0)drawBeast({x:sourceX,ground,height:beastHeight*.9,time:t*.3,phase:'fallen',phaseT:1.1,alpha:fade*.73});
   const q=clamp((p-.15)/.85),pose=visual?.ritualPose(q)||{lift:0},lift=pose.lift*heroHeight*characterScale*.35,opts={index,progress:p,x:heroX,ground,height:heroHeight*characterScale,sourceX,sourceY,lift};visual?.absorb(g,{...opts,layer:'back'});
   hero(heroX,ground-lift,heroHeight,{fx:'rebirth',elapsed:q,duration:1,hideWeapon:true});visual?.absorb(g,{...opts,layer:'front'});
   $('#caption').textContent=p<.24?'정수 분리':p<.66?'영맥 순환':p<.84?'정수 흡수':'각인';
  }else{
-  const opts={index,progress:p,time:t,x:heroX,targetX:650,ground,height:heroHeight*characterScale};drawBeast({x:heroX+120,ground:ground-10,height:beastHeight*.88,phase:p<.28?'telegraph':'strike',phaseT:clamp((p-.28)/.4)*.6,alpha:envelope(p)*.24});visual?.power(g,{...opts,layer:'back',impact:p>.80});
-  hero(heroX,ground,heroHeight,{fx:index===2?'flying':'palm',elapsed:p*2,first:.7,lastHit:.7,duration:2,hideWeapon:index!==2});visual?.power(g,{...opts,layer:'front',impact:p>.80});
+  const impact=p>(index===0?.80:.32),opts={index,progress:p,time:t,x:heroX,targetX:650,ground,height:heroHeight*characterScale},spiritPhase=p<.28?'telegraph':p<.65?'strike':'recover',spiritT=spiritPhase==='telegraph'?p/.28:spiritPhase==='strike'?(p-.28)/.37*.6:(p-.65)/.35;
+  drawBeast({x:heroX+120,ground:ground-10,height:beastHeight*.88,phase:spiritPhase,phaseT:spiritT,alpha:envelope(p)*.24});visual?.power(g,{...opts,layer:'back',impact});
+  hero(heroX,ground,heroHeight,{fx:['spirit-turtle','spirit-qilin','spirit-dragon','spirit-phoenix'][index],elapsed:t,first:effect.duration*(index===0?.80:.32),lastHit:effect.duration*(index===0?.80:.32),duration:effect.duration,hideWeapon:index!==2});visual?.power(g,{...opts,layer:'front',impact});
   $('#caption').textContent=['현무 수호반격','기린 정화','청룡 뇌격','봉황 홍염'][index];
  }
  $('#caption').style.opacity=envelope(p);return true;

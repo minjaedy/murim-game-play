@@ -4,6 +4,10 @@
  const labels={bg:'전장 배경',warriors:'적과 빌런 원화 · 4 × 2',parts:'캐릭터 파츠',fx:'무공 효과 원화 · 3 × 2',capes:'망토',katana:'일본도 · 10 × 4',edges:'초급 무기 · 4 × 4',final:'천마검 · 4 × 1',heroHead:'기본 얼굴',hairStyles:'머리 모양 · 5 × 1',beasts:'영수 · 4 × 1'};
  for(let i=1;i<=4;i++){labels['robe'+i]=`${i}성 의복 · 5 × 2`;labels['fixed'+i]=`${i}성 흑룡포 · 5 × 2`;}
  labels.signatures='장법 · 마룡 · 홍련 · 심검 원화 · 2 × 2';
+ labels.spiritMaterials='현무 · 기린 · 청룡 · 봉황 스킬 원화 · 2 × 2';
+ labels.battlefieldsA='전장 1~4장 · 2 × 2';
+ labels.battlefieldsB='전장 5~8장 · 2 × 2';
+ labels.battlefieldsC='전장 9~10장 · 천외봉 날씨 · 2 × 2';
  window.createArtAssetControls=function({images,tiles,urls,onChange}){
   const original={...urls},revision={value:0};
   function assetEntries(){return Object.keys(original).map(key=>({key,label:labels[key]||key,url:images[key]?.src||((window.DESIGN_ASSETS||{})[original[key]]||original[key]),width:images[key]?.naturalWidth||images[key]?.width||0,height:images[key]?.naturalHeight||images[key]?.height||0}));}

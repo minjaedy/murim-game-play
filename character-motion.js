@@ -17,17 +17,23 @@
   const around=(p,origin,angle)=>add(origin,rotate(sub(p,origin),angle));
   const ready=api=>api&&(typeof api.ready==='function'?api.ready():api.ready);
 
-  const LOW_GUARD=-2.42;
-  function neutral(){return {torso:0,hip:0,crouch:0,lx:-.022,ly:0,rx:0,ry:0,sword:LOW_GUARD,neck:0,cloth:0,stance:0,lBend:1,stepLift:0};}
+  // The atlas points upward. Positive rotation therefore brings the tip
+  // toward the opponent (+x before the actor's facing transform). The old
+  // -2.42 guard pointed its tip backward and needed an entire turn to recover.
+  const LOW_GUARD=2.03;
+  function neutral(){return {torso:0,hip:0,crouch:0,lx:.015,ly:-.014,rx:0,ry:0,sword:LOW_GUARD,neck:0,cloth:0,stance:.08,lBend:1,rBend:1,stepLift:0,backLift:0,twist:0,gesture:0,handAngle:PI,support:0};}
   function poseBlend(a,b,t){const p={};for(const k of Object.keys(a))p[k]=mix(a[k],b[k],t);return p;}
   function poseKeys(keys,t){
     for(let i=1;i<keys.length;i++)if(t<=keys[i][0]){
-      const a=keys[i-1],b=keys[i];return poseBlend(a[1],b[1],smooth((t-a[0])/Math.max(.001,b[0]-a[0])));
+      const a=keys[i-1],b=keys[i],u=clamp((t-a[0])/Math.max(.001,b[0]-a[0]));
+      return poseBlend(a[1],b[1],b[2]==='strike'?u*u:b[2]==='settle'?1-Math.pow(1-u,3):smooth(u));
     }
     return keys[keys.length-1][1];
   }
   function descriptor(a){
-    const m=a.martialMotion;
+    // Spell ownership stays with its own sequence. A beast ability can pose
+    // the actor between martial sequences without overwriting their timeline.
+    const m=a.martialMotion||a.spiritMotion;
     if(m&&Number.isFinite(m.elapsed)&&Number.isFinite(m.first))return {...m,duration:Math.max(m.duration||1,m.lastHit+.12)};
     if(a.anim==='attack'){
       const duration=Math.max(.12,a.animDur||.34);
@@ -36,49 +42,175 @@
     return null;
   }
   function actionPose(m){
-    const base=neutral(),fx=m.fx||'slash';
-    const isControl=['rain','spiritblades','flying','mind','rift','swordstorm'].includes(fx);
-    const isPalm=['palm','seal','pulse','flame','pressure','vortex','ultimate','combo','prison','dragon','final','inferno','eclipse'].includes(fx);
-    const isThrust=fx==='beam'||fx==='draw'||fx==='dash';
-    let wind,hit,follow;
-    if(isControl){
-      wind={...base,torso:-.018,lx:-.028,ly:-.025,rx:-.015,ry:-.11,sword:-2.46,neck:-.025,cloth:-.05};
-      hit={...base,torso:.036,lx:-.012,ly:-.035,rx:.065,ry:-.19,sword:-2.32,neck:.025,cloth:.3,stance:.28};
-      follow={...hit,rx:.045,ry:-.17,torso:.022,sword:-2.42,cloth:.12};
-    }else if(isPalm){
-      wind={...base,torso:-.048,lx:-.025,ly:-.035,rx:-.035,ry:-.11,sword:-2.49,neck:-.02,cloth:-.12,stance:.25};
-      hit={...base,torso:.075,hip:.014,crouch:.012,lx:-.028,ly:-.04,rx:.13,ry:-.18,sword:-2.36,neck:-.035,cloth:.5,stance:.8};
-      follow={...hit,torso:.055,rx:.10,ry:-.15,cloth:.3,stance:.6};
-    }else if(isThrust){
-      wind={...base,torso:-.085,hip:-.024,crouch:.028,lx:-.06,ly:-.055,rx:-.035,ry:-.10,sword:.20,lBend:-.65,neck:.04,cloth:-.24,stance:.35,stepLift:.018};
-      hit={...base,torso:.19,hip:.042,crouch:.039,lx:.25,ly:-.13,rx:.045,ry:-.12,sword:PI*.49,neck:-.075,cloth:.75,stance:1.65};
-      follow={...hit,torso:.12,hip:.028,crouch:.026,lx:.19,ly:-.12,sword:PI*.52,cloth:.35,stance:1.2};
-    }else{
-      // The sword travels through a real wrist/forearm arc: lift, cut, follow,
-      // recover. Angles intentionally cross pi without a discontinuous wrap.
-      wind={...base,torso:-.08,hip:-.023,crouch:.027,lx:-.075,ly:-.065,rx:.012,ry:-.06,sword:.10,lBend:-.65,neck:.035,cloth:-.24,stance:.3,stepLift:.017};
-      hit={...base,torso:.19,hip:.04,crouch:.036,lx:.21,ly:-.10,rx:-.025,ry:-.08,sword:1.48,neck:-.075,cloth:.78,stance:1.6};
-      follow={...base,torso:.13,hip:.027,crouch:.027,lx:.17,ly:-.012,rx:-.025,ry:-.065,sword:2.56,neck:-.06,cloth:.42,stance:1.15};
+    const basicForms=['dash','slash','triple','draw','moon','beam','invisible','rift','mind','rift','final'];
+    const base=neutral(),fx=m.basic?basicForms[clamp(Math.floor(m.realm||0),0,10)]:(m.fx||'slash');
+    const pose=o=>({...base,...o});
+    // Anatomical hand targets are relative to the photographed wrists. Each
+    // technique has a load, a contact and a follow-through, with the hips and
+    // planted feet supplying the movement before the shoulder and wrist.
+    const cut={
+      wind:pose({torso:-.10,hip:-.028,crouch:.045,lx:-.045,ly:-.37,rx:-.03,ry:-.16,sword:-.30,lBend:-1,neck:.045,cloth:-.35,stance:.65,stepLift:.025,twist:-.25,gesture:3,handAngle:1.35}),
+      hit:pose({torso:.25,hip:.045,crouch:.05,lx:.29,ly:-.23,rx:-.025,ry:-.17,sword:1.38,neck:-.11,cloth:.9,stance:1.35,twist:.3,gesture:3,handAngle:1.7}),
+      follow:pose({torso:.18,hip:.035,crouch:.045,lx:.19,ly:-.025,rx:-.015,ry:-.11,sword:2.38,neck:-.09,cloth:.65,stance:1.15,twist:.24,gesture:3,handAngle:2})
+    };
+    const palm={
+      wind:pose({torso:-.105,hip:-.03,crouch:.05,lx:-.02,ly:-.02,rx:-.10,ry:-.23,sword:2.28,neck:.045,cloth:-.28,stance:.65,twist:-.28,gesture:1,handAngle:-.28}),
+      hit:pose({torso:.22,hip:.052,crouch:.052,lx:.01,ly:.01,rx:.245,ry:-.33,sword:2.40,neck:-.1,cloth:.9,stance:1.6,twist:.35,gesture:1,handAngle:-.08}),
+      follow:pose({torso:.12,hip:.036,crouch:.043,lx:.015,ly:.01,rx:.18,ry:-.28,sword:2.25,neck:-.05,cloth:.58,stance:1.2,twist:.2,gesture:1,handAngle:.05})
+    };
+    let {wind,hit,follow}=cut;
+    let alternate=null,rebound=null;
+    switch(fx){
+      case 'triple': case 'shadowdance': {
+        const crossed=fx==='shadowdance'||m.id===4||(m.id==null&&m.first/m.duration>.292);
+        wind={...cut.wind,torso:crossed?-.18:-.08,crouch:crossed?.072:.035,sword:crossed?.42:-.36,ly:crossed?-.23:-.35};
+        hit={...cut.hit,torso:crossed?.29:.21,crouch:crossed?.065:.045,sword:crossed?1.73:1.25,lx:crossed?.26:.31};
+        alternate={...hit,torso:-.075,hip:-.008,lx:.15,ly:-.37,sword:.42,neck:.04,twist:-.26,cloth:-.65,stance:1.1};
+        follow={...cut.follow,torso:.23,sword:2.56,stance:1.35};break;
+      }
+      case 'dash':
+        wind=pose({torso:.27,hip:-.035,crouch:.11,lx:-.09,ly:-.06,rx:.08,ry:-.20,sword:1.97,neck:-.11,cloth:-.4,stance:.65,stepLift:.045,gesture:3,handAngle:1.3,twist:-.2});
+        hit=pose({torso:.39,hip:.075,crouch:.075,lx:.27,ly:-.19,rx:-.06,ry:-.13,sword:1.47,neck:-.19,cloth:1.25,stance:1.95,backLift:.017,gesture:3,handAngle:1.9,twist:.32});
+        follow={...cut.follow,torso:.25,crouch:.06,stance:1.7,sword:2.15};break;
+      case 'draw':
+        wind=pose({torso:-.15,hip:-.035,crouch:.075,lx:-.04,ly:-.055,rx:-.14,ry:-.09,sword:1.96,neck:.06,cloth:-.4,stance:.85,twist:-.48,gesture:3,handAngle:1.5});
+        hit=pose({torso:.29,hip:.06,crouch:.06,lx:.31,ly:-.20,rx:-.12,ry:-.11,sword:1.57,neck:-.13,cloth:1.1,stance:1.85,twist:.48,gesture:3,handAngle:1.7});
+        follow={...cut.follow,lx:.26,ly:-.16,sword:1.80,torso:.20,twist:.36,stance:1.6};break;
+      case 'seal':
+        wind={...palm.wind,rx:-.07,ry:-.28,gesture:2,handAngle:.12,stance:.45,crouch:.025};
+        hit={...palm.hit,torso:.14,rx:.26,ry:-.30,gesture:2,handAngle:1.36,stance:1.15,crouch:.035};
+        alternate={...hit,ry:-.40,torso:.08,handAngle:1.15};
+        follow={...palm.follow,gesture:2,handAngle:1.3,rx:.15,ry:-.27};break;
+      case 'palm': ({wind,hit,follow}=palm);break;
+      case 'moon':
+        wind={...cut.wind,torso:.10,crouch:.085,lx:.08,ly:.025,sword:2.73,stance:1.1,lBend:1,twist:-.33};
+        hit={...cut.hit,torso:-.12,crouch:.012,lx:.22,ly:-.38,sword:.55,stance:1.45,neck:.05,twist:.33};
+        alternate={...cut.hit,torso:.23,lx:.29,ly:-.21,sword:1.98};
+        follow={...cut.follow,sword:2.55,torso:.18};break;
+      case 'vortex': case 'dragon':
+        wind={...palm.wind,rx:.025,ry:-.03,crouch:.095,handAngle:2.3,stance:1.05};
+        hit={...palm.hit,torso:-.075,rx:.17,ry:-.48,crouch:.012,handAngle:.25,neck:.055,stance:1.35,twist:.30};
+        alternate={...hit,rx:.27,ry:-.29,torso:.14,handAngle:1.15,crouch:.038};
+        follow={...palm.follow,rx:.16,ry:-.37,handAngle:.9,torso:.045};break;
+      case 'beam':
+        wind={...cut.wind,lx:.04,ly:-.20,sword:.99,support:1,crouch:.05,torso:-.13,twist:-.3};
+        hit={...cut.hit,lx:.34,ly:-.25,sword:1.53,support:1,stance:1.9,torso:.28,twist:.28};
+        follow={...cut.hit,lx:.28,ly:-.24,sword:1.57,support:1,stance:1.55,torso:.17,cloth:.55};break;
+      case 'flame': case 'inferno':
+        wind={...palm.wind,rx:-.06,ry:-.07,handAngle:2.9,crouch:.085,torso:.045};
+        hit={...palm.hit,rx:.14,ry:-.29,handAngle:1.05,torso:.055,crouch:.018,stance:1.3,twist:.12};
+        alternate={...hit,rx:.20,ry:-.40,handAngle:.45,torso:-.055,cloth:-.25};
+        follow={...palm.follow,rx:.18,ry:-.17,handAngle:2.8,torso:.12,stance:1.4};break;
+      case 'pressure': case 'prison':
+        wind={...palm.wind,rx:.025,ry:-.58,handAngle:-.5,crouch:.008,torso:-.09,stance:.9};
+        hit={...palm.hit,rx:.19,ry:-.21,handAngle:2.75,crouch:.10,torso:.19,stance:1.75};
+        alternate={...hit,ry:-.30,crouch:.055,torso:.10,handAngle:2.55};
+        follow={...hit,rx:.12,ry:-.12,crouch:.055,torso:.10,cloth:.55};break;
+      case 'invisible':
+        wind={...cut.wind,lx:.06,ly:-.19,sword:.65,torso:-.025,crouch:.015,stance:.35,lBend:1,gesture:2,rx:-.03,ry:-.27,handAngle:.25};
+        hit={...cut.hit,lx:.24,ly:-.23,sword:1.52,torso:.075,crouch:.015,stance:.65,gesture:2,rx:-.03,ry:-.27,handAngle:.4};
+        alternate={...hit,lx:.14,ly:-.31,sword:.75,torso:-.035,twist:-.22};
+        follow={...cut.follow,torso:.045,stance:.55,lx:.10,ly:-.07,sword:2.12};break;
+      case 'pulse': case 'eclipse':
+        wind={...palm.wind,rx:-.16,ry:-.21,handAngle:1.6,crouch:.085,torso:.045,twist:-.22,gesture:3};
+        hit={...palm.hit,rx:.20,ry:-.26,handAngle:1.2,torso:.05,crouch:.018,stance:1.65};
+        alternate={...hit,torso:.24,hip:.06,rx:.28,ry:-.34,handAngle:.08,crouch:.06,cloth:1.1};
+        follow={...palm.follow,torso:.08,rx:.14,ry:-.24};break;
+      case 'mind':
+        wind={...palm.wind,torso:-.025,crouch:.01,rx:-.095,ry:-.46,gesture:2,handAngle:-.12,stance:.4,twist:-.08};
+        hit={...palm.hit,torso:.025,crouch:.012,rx:.17,ry:-.36,gesture:2,handAngle:1.34,stance:.65,twist:.10,cloth:.45};
+        follow={...hit,rx:.12,ry:-.34,torso:.015,cloth:.2};break;
+      case 'rift':
+        wind={...cut.wind,torso:-.18,ly:-.43,lx:-.035,sword:-.42,stance:.95,crouch:.06,twist:-.42};
+        hit={...cut.hit,torso:.30,lx:.28,ly:-.18,sword:2.10,stance:1.85,crouch:.09,twist:.46};
+        alternate={...cut.hit,torso:-.13,lx:.22,ly:-.40,sword:.60,stance:1.65,crouch:.018,twist:-.35,cloth:-.7};
+        follow={...cut.follow,lx:.19,ly:-.10,sword:2.33,stance:1.4};break;
+      case 'rain': case 'spiritblades': case 'flying': case 'swordstorm': {
+        const overhead=fx==='rain'||fx==='swordstorm',forming=fx==='spiritblades';
+        wind=pose({torso:overhead?-.09:-.045,crouch:forming?.055:.025,lx:.06,ly:forming?-.19:-.12,rx:-.07,ry:overhead?-.52:-.27,sword:1.45,neck:overhead?.055:.02,cloth:-.22,stance:.65,twist:-.18,gesture:2,handAngle:overhead?-.25:.05});
+        hit=pose({torso:overhead?.16:.085,crouch:overhead?.045:.018,lx:forming?.18:.07,ly:forming?-.33:-.21,rx:forming?.16:.26,ry:overhead?-.30:forming?-.38:-.32,sword:1.70,neck:-.055,cloth:.65,stance:overhead?1.4:1,twist:.24,gesture:2,handAngle:overhead?1.95:1.25});
+        alternate={...hit,rx:hit.rx-.10,ry:hit.ry-.10,torso:hit.torso-.09,handAngle:hit.handAngle-.45,lx:hit.lx+.04,ly:hit.ly+.05,twist:-.08};
+        follow={...hit,rx:.12,ry:-.22,lx:.03,ly:-.10,sword:1.9,torso:.035,cloth:.3,stance:.7};break;
+      }
+      case 'ultimate': case 'final':
+        wind={...palm.wind,torso:-.13,rx:.035,ry:-.52,lx:-.04,ly:-.17,sword:.30,neck:.06,crouch:.045,stance:1.1,handAngle:.1,twist:-.2};
+        hit={...palm.hit,torso:.25,rx:.25,ry:-.35,lx:.07,ly:-.08,sword:2.16,crouch:.07,stance:1.85,handAngle:.12,cloth:1.25,twist:.38};
+        alternate={...hit,rx:.20,ry:-.29,torso:.12,handAngle:.5,crouch:.05};
+        follow={...palm.follow,rx:.22,ry:-.26,torso:.10,stance:1.45,cloth:.6};break;
+      case 'combo':
+        wind={...palm.wind,torso:-.13,crouch:.10,ry:-.17,gesture:3,handAngle:1.45};
+        hit={...palm.hit,torso:.28,rx:.28,ry:-.30,crouch:.065,stance:1.85};
+        alternate={...hit,rx:.18,ry:-.38,torso:.08,crouch:.025,handAngle:.65};
+        follow={...palm.follow,torso:.16,stance:1.4};break;
+      case 'spirit-turtle':
+        wind={...palm.wind,torso:.13,crouch:.12,rx:-.11,ry:-.25,handAngle:-.15,lx:.08,ly:-.10,sword:1.35,stance:1.3,twist:-.25};
+        hit={...palm.hit,torso:.27,crouch:.085,rx:.25,ry:-.23,handAngle:.05,stance:1.95,lx:.09,ly:-.11,sword:1.88};
+        follow={...palm.follow,torso:.10,crouch:.065,rx:.15,ry:-.22,stance:1.45};break;
+      case 'spirit-qilin':
+        wind={...palm.wind,torso:-.04,crouch:.06,rx:-.13,ry:-.22,handAngle:1.35,lx:.08,ly:-.11,sword:.8,stance:.8,twist:-.06};
+        hit={...palm.hit,torso:-.065,crouch:.012,rx:.20,ry:-.36,handAngle:.35,lx:-.11,ly:-.17,sword:.62,stance:1.3,neck:.04,twist:.06};
+        follow={...hit,rx:.15,ry:-.29,lx:-.06,ly:-.10,sword:1.72,torso:.02,cloth:.4};break;
+      case 'spirit-dragon':
+        wind={...cut.wind,lx:-.015,ly:-.34,sword:.12,rx:.03,ry:-.45,gesture:2,handAngle:.22,crouch:.045,stance:.85};
+        hit={...cut.hit,lx:.29,ly:-.23,sword:1.45,rx:.17,ry:-.37,gesture:2,handAngle:1.4,stance:1.7,twist:.35};
+        follow={...cut.follow,lx:.20,ly:-.17,sword:1.87,rx:.13,ry:-.26,gesture:2,handAngle:1.5,stance:1.2};break;
+      case 'spirit-phoenix':
+        wind={...palm.wind,torso:.10,crouch:.11,rx:.04,ry:-.04,handAngle:2.6,lx:.02,ly:.01,sword:2.35,stance:1.1};
+        hit={...palm.hit,torso:-.12,crouch:.005,rx:.15,ry:-.55,handAngle:.10,lx:-.11,ly:-.17,sword:.74,neck:.06,stance:1.4,cloth:1.1,twist:.16};
+        follow={...hit,torso:-.025,rx:.20,ry:-.39,handAngle:.7,lx:-.05,ly:-.09,sword:1.74,cloth:.6};break;
     }
-    if(m.basic&&m.realm>=3){const intensity=1+Math.min(10,m.realm)*.025;hit={...hit,torso:hit.torso*intensity,cloth:hit.cloth*intensity,lx:hit.lx*intensity};}
+    // Finishers extend their parent technique into a second, recognisable
+    // body phrase instead of replaying the same palm animation at a new size.
+    if(fx==='dragon'){
+      wind={...wind,lx:-.03,ly:-.25,sword:.43,torso:-.13};
+      hit={...hit,lx:.22,ly:-.34,sword:.95,rx:.20,ry:-.49,torso:-.12,neck:.06,cloth:1.1};
+      alternate={...alternate,lx:.28,ly:-.20,sword:1.88,torso:.26,crouch:.07,stance:1.8};
+      follow={...follow,lx:.15,ly:-.11,sword:2.08};
+    }else if(fx==='inferno'){
+      wind={...wind,crouch:.135,stance:1.2,lx:.06,ly:-.04,sword:2.4};
+      hit={...hit,torso:-.10,lx:-.09,ly:-.23,sword:.63,rx:.22,ry:-.45,handAngle:.30,stance:1.7,neck:.05,cloth:1.15};
+      alternate={...hit,torso:.08,rx:.27,ry:-.30,handAngle:1.15,lx:-.04,ly:-.16,sword:.88,crouch:.045};
+    }else if(fx==='prison'){
+      wind={...wind,lx:-.04,ly:-.31,sword:.12,rx:.08,ry:-.46,gesture:2,handAngle:.25};
+      hit={...hit,lx:.03,ly:-.25,sword:.32,rx:.17,ry:-.26,gesture:2,handAngle:2.75,crouch:.075,stance:1.4};
+      alternate={...hit,rx:.22,ry:-.35,handAngle:2.5,torso:.045};
+    }else if(fx==='swordstorm'){
+      wind={...wind,lx:.15,ly:-.25,rx:-.07,ry:-.37,handAngle:.20,torso:-.08};
+      hit={...hit,lx:-.07,ly:-.27,rx:.24,ry:-.37,torso:.075,crouch:.02,stance:1.5,handAngle:1.2};
+      alternate={...hit,lx:.08,ly:-.38,rx:.12,ry:-.45,handAngle:.6,torso:-.08,twist:-.28};
+    }else if(fx==='eclipse'){
+      wind={...wind,lx:.13,ly:-.23,sword:.52,rx:-.12,ry:-.32,gesture:2,handAngle:.3,crouch:.085};
+      hit={...hit,lx:.28,ly:-.23,sword:1.5,rx:.12,ry:-.37,gesture:2,handAngle:1.2,torso:.18,twist:.34};
+      alternate={...hit,lx:.08,ly:-.32,sword:.57,rx:.25,ry:-.28,handAngle:1.35,torso:-.06,twist:-.28};
+    }else if(fx==='final'){
+      wind={...cut.wind,lx:.06,ly:-.38,sword:.10,support:1,stance:1.2,torso:-.18,crouch:.07,twist:-.3};
+      hit={...cut.hit,lx:.32,ly:-.23,sword:1.48,support:1,stance:2.1,torso:.31,crouch:.09,cloth:1.4,twist:.4};
+      follow={...cut.follow,lx:.19,ly:-.07,sword:2.43,support:1,stance:1.8,torso:.23,crouch:.075,cloth:1};
+    }
+    if(m.basic){
+      // Short ordinary cuts have less travel than committed named techniques.
+      const amount=.48+Math.min(10,m.realm||0)*.025;
+      wind=poseBlend(base,wind,amount);hit=poseBlend(base,hit,amount+.12);follow=poseBlend(base,follow,amount);
+      if(m.realm===0){wind.sword=1.90;hit.sword=1.50;follow.sword=2.07;}
+      else if(!['mind','moon','beam','invisible'].includes(fx)){wind.sword=.24;hit.sword=1.48;follow.sword=2.27;}
+    }
     const first=Math.max(.04,m.first),last=Math.max(first,m.lastHit||first),end=Math.max(last+.12,m.duration||last+.7);
-    const keys=[[0,base],[first*.64,wind],[first,hit]];
+    const load=poseBlend(base,wind,.45);load.hip=wind.hip;load.crouch=wind.crouch*.8;
+    const keys=fx==='spirit-turtle'&&first>1
+      ?[[0,base],[.18,load],[.46,wind],[Math.max(.5,first-.22),wind],[first,hit,'strike']]
+      :[[0,base],[first*.30,load],[first*.73,wind],[first,hit,'strike']];
     const count=Math.max(1,m.hits||1),interval=Math.max(.04,m.interval||.2);
     for(let i=1;i<count;i++){
       const at=first+i*interval;if(at>last+.001)break;
-      const next=isControl?{...hit,rx:hit.rx+(i%2?-.028:.012),ry:hit.ry+(i%2?.035:-.012)}:
-        isPalm?{...hit,rx:hit.rx-(i%2?.03:0),torso:hit.torso*(i%2?.65:1)}:
-        {...hit,lx:hit.lx-(i%2?.065:0),ly:hit.ly+(i%2?-.12:.025),sword:hit.sword+(i%2?-1.12:.28),torso:hit.torso*(i%2?.55:1)};
-      keys.push([at,next]);
+      const next=i%2&&alternate?alternate:hit;
+      const reset=rebound||poseBlend(next,wind,.28);
+      keys.push([at-interval*.52,reset,'settle'],[at,next,'strike']);
     }
-    keys.push([Math.min(end-.055,last+Math.min(.12,(end-last)*.20)),follow]);
-    // Unwind without a full circle. Equivalent angle at rest keeps the blade
-    // attached while its recovery takes the shortest, anatomically useful path.
-    // A cut continues below the waist into the low guard. It must not rewind
-    // through the forearm or spin backwards across the face during recovery.
-    const rest={...base,sword:isControl||isPalm?LOW_GUARD:LOW_GUARD+PI*2};
-    if(!isControl&&!isPalm)keys.push([last+(end-last)*.52,{...rest,torso:.012,lx:-.06,ly:-.008,sword:rest.sword-.10,cloth:.12}]);
-    keys.push([end,rest]);
+    keys.push([Math.min(end-.055,last+Math.min(.15,(end-last)*.24)),follow,'settle']);
+    // Recover through the front low guard, never through a reversed wrist or
+    // an additional 360-degree spin. Weight returns before the cloth settles.
+    keys.push([last+(end-last)*.68,{...poseBlend(follow,base,.72),sword:mix(follow.sword,LOW_GUARD,.8),cloth:follow.cloth*.35}]);
+    keys.push([end,base]);
     return poseKeys(keys,Math.max(0,m.elapsed));
   }
   function samplePose(a,t){
@@ -239,9 +371,15 @@
     }
     // The source hand is relaxed. Keep its wrist but remove its open fingers
     // from the moving sleeve; a closed grip is drawn around the hilt below.
-    const skinSamples=[],faceSamples=[];
+    const skinSamples=[],faceSamples=[],rightPhotoPixels=g.createImageData(c.width,c.height);
     for(let yy=0;yy<c.height;yy++)for(let xx=0;xx<c.width;xx++){
       const q=point(xx/h+LEFT,yy/h+TOP),k=(yy*c.width+xx)*4;
+      if(Math.abs(q.x-rightGrip.x)<.050&&q.y>rightGrip.y-.041&&q.y<rightGrip.y+.065){
+        const removed=smooth((q.y-(rightGrip.y-.038))/.014);
+        for(let channel=0;channel<3;channel++)rightPhotoPixels.data[k+channel]=partPixels[2].data[k+channel];
+        rightPhotoPixels.data[k+3]=partPixels[2].data[k+3]*removed;
+        partPixels[2].data[k+3]*=1-removed;
+      }
       if(Math.abs(q.x-grip.x)>.047||q.y<grip.y-.038||q.y>grip.y+.065)continue;
       const red=pixels.data[k],green=pixels.data[k+1],blue=pixels.data[k+2];
       if(pixels.data[k+3]>150&&red>135&&green>90&&green/red>.70&&blue/red>.48&&red-green>12&&green-blue>8&&red-blue<100)
@@ -266,12 +404,13 @@
           for(let j=0;j<4;j++)hp.data[k+j]=pixels.data[k+j];
       }
     hd.putImageData(hp,0,0);
+    const rightPhoto=document.createElement('canvas');rightPhoto.width=c.width;rightPhoto.height=c.height;rightPhoto.getContext('2d').putImageData(rightPhotoPixels,0,0);
     const cols=18,rows=31,vertices=[],cells=[],partCells=[[],[],[],[]];
     for(let iy=0;iy<=rows;iy++)for(let ix=0;ix<=cols;ix++)vertices.push(point(mix(LEFT,RIGHT,ix/cols),mix(TOP,BOTTOM,iy/rows)));
     for(let iy=0;iy<rows;iy++)for(let ix=0;ix<cols;ix++){
       const sx=Math.floor(ix*c.width/cols),ex=Math.ceil((ix+1)*c.width/cols),sy=Math.floor(iy*c.height/rows),ey=Math.ceil((iy+1)*c.height/rows);
       const occupied=[false,false,false,false],all=[...partPixels,hp];
-      for(let y=sy;y<ey;y+=2)for(let x=sx;x<ex;x+=2)for(let part=0;part<4;part++)if(all[part].data[(y*c.width+x)*4+3]>5)occupied[part]=true;
+      for(let y=sy;y<ey;y+=2)for(let x=sx;x<ex;x+=2){for(let part=0;part<4;part++)if(all[part].data[(y*c.width+x)*4+3]>5)occupied[part]=true;if(rightPhotoPixels.data[(y*c.width+x)*4+3]>5)occupied[2]=true;}
       if(!occupied.some(Boolean))continue;
       const a=iy*(cols+1)+ix,b=a+1,d=a+cols+1,e=d+1;
       cells.push([a,b,e],[a,e,d]);for(let part=0;part<4;part++)if(occupied[part])partCells[part].push([a,b,e],[a,e,d]);
@@ -283,7 +422,7 @@
       if(x>grip.x-.035&&x<grip.x+.09)footY[0]=Math.max(footY[0],Math.min(0,y));
       if(x>center+.025&&x<center+.26)footY[1]=Math.max(footY[1],Math.min(0,y));
     }
-    const data={key,c:body,leftArm,rightArm,hand,grip,vertices,source,cells,partCells,eye,leftShoulder,leftElbow,rightShoulder,rightElbow,rightGrip,skinTone,footY};
+    const data={key,c:body,leftArm,rightArm,hand,rightPhoto,grip,vertices,source,cells,partCells,eye,leftShoulder,leftElbow,rightShoulder,rightElbow,rightGrip,skinTone,footY};
     caches.set(key,data);if(caches.size>8)caches.delete(caches.keys().next().value);
     return data;
   }
@@ -307,12 +446,17 @@
     const center=(grip.x+cache.rightGrip.x)*.5,pelvis=point(center,-.47),{leftShoulder,leftElbow,rightShoulder,rightElbow}=cache;
     const rightHand=cache.rightGrip;
     const armL=limb(leftShoulder,leftElbow,grip,point(grip.x+p.lx,grip.y+p.ly),p.lBend);
-    const armR=limb(rightShoulder,rightElbow,rightHand,point(rightHand.x+p.rx,rightHand.y+p.ry),1);
-    const feet=[{x:grip.x+.025,y:0,dx:running?stride*.06:-p.stance*.022,dy:running?-Math.max(0,Math.cos(phase))*.045:0},
-      {x:grip.x+.19,y:0,dx:running?-stride*.06:p.stance*.045,dy:running?-Math.max(0,-Math.cos(phase))*.045:-p.stepLift-cache.footY[1]*clamp(p.stance/.8)}];
+    let targetRight=point(rightHand.x+p.rx,rightHand.y+p.ry);
+    if(p.support>.001){
+      const behind=point(armL.hand.x-Math.sin(p.sword)*.050,armL.hand.y+Math.cos(p.sword)*.050);
+      targetRight=point(mix(targetRight.x,behind.x,p.support),mix(targetRight.y,behind.y,p.support));
+    }
+    const armR=limb(rightShoulder,rightElbow,rightHand,targetRight,p.rBend);
+    const feet=[{x:grip.x+.025,y:0,dx:running?stride*.075:-p.stance*.034,dy:running?-Math.max(0,Math.cos(phase))*.046:-p.backLift-cache.footY[0]*clamp(p.stance/.65)},
+      {x:grip.x+.19,y:0,dx:running?-stride*.075:p.stance*.067,dy:running?-Math.max(0,-Math.cos(phase))*.046:-p.stepLift-cache.footY[1]*clamp(p.stance/.65)}];
     const torso=q=>{
       const upper=smooth((-.20-q.y)/.36),r=around(q,pelvis,p.torso);
-      return point(mix(q.x,r.x,upper)+p.hip*smooth((-.18-q.y)/.29),mix(q.y,r.y,upper)+p.crouch*smooth((-.18-q.y)/.25));
+      return point(mix(q.x,r.x,upper)+p.hip*smooth((-.18-q.y)/.29)+(p.twist*.038-(q.x-center)*Math.abs(p.twist)*.17)*upper,mix(q.y,r.y,upper)+p.crouch*smooth((-.18-q.y)/.25));
     };
     const map=q=>{
       let v=torso(q);
@@ -331,17 +475,17 @@
       if(q.y<-.96){
         const head=around(v,torso(point(center,-.96)),p.neck*smooth((-.96-q.y)/.10));v=head;
         const edge=smooth((Math.abs(q.x-center)-.05)/.085);
-        v.x+=(Math.sin(t*2.6+(q.y+1.1)*15)*.003-p.cloth*.011)*edge;
+        v.x+=(Math.sin(t*2.6+(q.y+1.1)*15)*.003-p.cloth*.022)*edge;
       }
       if(q.y>-.63&&q.y<-.075){
         const hem=Math.sin(clamp((q.y+.63)/.555)*PI),outer=smooth((Math.abs(q.x-center)-.065)/.13);
-        v.x+=(Math.sin(t*3.1+q.y*11)*.0035-p.cloth*.017)*hem*outer;
+        v.x+=(Math.sin(t*3.1+q.y*11)*.0035-p.cloth*.038)*hem*outer;
       }
       return v;
     };
     const leftMap=q=>torso(armL.map(q)),rightMap=q=>torso(armR.map(q));
     // Grip is evaluated through exactly the same skinning field as the hand.
-    return {map,leftMap,rightMap,grip:leftMap(grip),wrist:leftMap(point(grip.x,grip.y-.038)),rightHand:rightMap(rightHand),feet:feet.map((f,i)=>map(point(f.x,cache.footY[i]))),pelvis:map(pelvis),sword:p.sword};
+    return {map,leftMap,rightMap,grip:leftMap(grip),wrist:leftMap(point(grip.x,grip.y-.038)),rightHand:rightMap(rightHand),rightWrist:rightMap(point(rightHand.x,rightHand.y-.038)),feet:feet.map((f,i)=>map(point(f.x,cache.footY[i]))),pelvis:map(pelvis),sword:p.sword,gesture:p.gesture,handAngle:mix(p.handAngle,p.sword,p.support),support:p.support,elbows:[torso(armL.elbow),torso(armR.elbow)]};
   }
 
   function triangle(g,image,source,dest){
@@ -358,10 +502,10 @@
     g.transform(aa,ba,ab,bb,A.x-aa*a.x-ab*a.y,A.y-ba*a.x-bb*a.y);g.drawImage(image,0,0);g.restore();
   }
   function drawMesh(g,cache,rig,h,part=0){
-    const mapper=part===1||part===3?rig.leftMap:part===2?rig.rightMap:rig.map;
+    const mapper=part===1||part===3?rig.leftMap:part===2||part===4?rig.rightMap:rig.map;
     const dest=cache.vertices.map(p=>{const q=mapper(p);return point(q.x*h,q.y*h);});
-    const image=part===1?cache.leftArm:part===2?cache.rightArm:part===3?cache.hand:cache.c;
-    for(const indices of cache.partCells[part])triangle(g,image,indices.map(i=>cache.source[i]),indices.map(i=>dest[i]));
+    const image=part===1?cache.leftArm:part===2?cache.rightArm:part===3?cache.hand:part===4?cache.rightPhoto:cache.c;
+    for(const indices of cache.partCells[part===4?2:part])triangle(g,image,indices.map(i=>cache.source[i]),indices.map(i=>dest[i]));
   }
   function swordLength(tier){return tier===0?.28:tier===1?.42:.47+tier*.007;}
   function drawGrip(g,cache,rig,h,front){
@@ -411,6 +555,30 @@
     g.drawImage(sword,-w*(mount?.x??.5),-len*(mount?.y??.74),w,len);g.restore();
   }
 
+  function drawFreeHand(g,cache,rig,h,{left=false,gesture=rig.gesture,angle=rig.handAngle,alpha=1}={}){
+    const hand=left?rig.grip:rig.rightHand,wrist=left?rig.wrist:rig.rightWrist,tone=cache.skinTone;
+    const rgb=(light,opacity=1)=>`rgba(${tone.map(v=>Math.round(clamp(v+light,0,255))).join(',')},${opacity})`;
+    const states=[[.025,.031,.028,.021],[.040,.047,.044,.034],[.045,.049,.013,.010],[.011,.012,.010,.008]];
+    const value=clamp(gesture,0,3),i=Math.floor(value),j=Math.min(3,i+1),k=value-i,lengths=states[i].map((v,n)=>mix(v,states[j][n],k));
+    g.save();g.globalAlpha*=alpha;g.scale(h,h);
+    const bridge=g.createLinearGradient(wrist.x,wrist.y,hand.x,hand.y);bridge.addColorStop(0,rgb(-25));bridge.addColorStop(.6,rgb(-2));bridge.addColorStop(1,rgb(-15));
+    g.strokeStyle=bridge;g.lineWidth=.024;g.lineCap='round';g.beginPath();g.moveTo(wrist.x,wrist.y);g.lineTo(hand.x,hand.y);g.stroke();
+    g.translate(hand.x,hand.y);g.rotate(angle);
+    const palm=g.createLinearGradient(-.024,0,.024,0);palm.addColorStop(0,rgb(-28));palm.addColorStop(.45,rgb(6));palm.addColorStop(1,rgb(-17));
+    g.fillStyle=palm;g.beginPath();g.moveTo(-.011,.024);g.bezierCurveTo(-.020,.012,-.020,-.006,-.013,-.015);g.quadraticCurveTo(.003,-.022,.017,-.010);g.lineTo(.016,.009);g.quadraticCurveTo(.011,.025,-.011,.024);g.fill();
+    for(let n=0;n<4;n++){
+      const x=-.013+n*.0086,len=lengths[n],splay=gesture<1.5?(.5-Math.abs(n-1.5))*.003:0;
+      const finger=g.createLinearGradient(x-.004,-.012,x+.005,-.012-len);finger.addColorStop(0,rgb(-10));finger.addColorStop(.48,rgb(6));finger.addColorStop(1,rgb(-2));
+      g.strokeStyle=finger;g.lineWidth=n===3?.0071:.0082;g.beginPath();g.moveTo(x,-.008);g.quadraticCurveTo(x+splay,-.014-len*.5,x+splay,-.012-len);g.stroke();
+      g.strokeStyle=rgb(-43,.32);g.lineWidth=.0011;g.beginPath();g.moveTo(x-.0025,-.012-len*.40);g.lineTo(x+.0025,-.012-len*.40);g.stroke();
+    }
+    g.strokeStyle=rgb(0);g.lineWidth=.009;g.beginPath();g.moveTo(-.011,.012);g.quadraticCurveTo(-.026,.007,-.027,-.008);g.stroke();
+    g.strokeStyle=rgb(-45,.26);g.lineWidth=.0012;g.beginPath();g.moveTo(-.010,.005);g.quadraticCurveTo(-.002,-.003,.010,.001);g.stroke();
+    const source=left?cache.hand:cache.rightPhoto,anchor=left?cache.grip:cache.rightGrip;
+    g.save();g.beginPath();g.ellipse(0,.003,.018,.021,0,0,PI*2);g.clip();g.globalCompositeOperation='soft-light';g.globalAlpha*=.28;
+    g.drawImage(source,(anchor.x-.034-LEFT)*CACHE_HEIGHT,(anchor.y-.035-TOP)*CACHE_HEIGHT,.068*CACHE_HEIGHT,.070*CACHE_HEIGHT,-.025,-.029,.050,.056);g.restore();g.restore();
+  }
+
   function renderPose(g,api,look,sample,x,y,h,f,time,hideWeapon=false,alpha=1,silhouette=false,flash=false){
     const cache=buildCache(api,look),rig=skin(cache,sample,time);
     g.save();g.globalAlpha*=alpha;g.translate(x,y);g.scale(f,1);
@@ -418,7 +586,13 @@
     const control=sample.m&&['rain','spiritblades','flying','swordstorm'].includes(sample.m.fx);
     const bladeAlpha=hideWeapon?0:control?Math.max(1-smooth((sample.m.elapsed-.04)/.18),smooth((sample.m.elapsed-(sample.m.duration-.23))/.23)):1;
     drawMesh(g,cache,rig,h,0);drawMesh(g,cache,rig,h,2);drawMesh(g,cache,rig,h,1);
-    drawGrip(g,cache,rig,h,false);drawBlade(g,api,look,rig,h,bladeAlpha);drawGrip(g,cache,rig,h,true);
+    if(control&&bladeAlpha<.99)drawFreeHand(g,cache,rig,h,{left:true,gesture:2,angle:1.0,alpha:1-bladeAlpha});
+    g.save();g.globalAlpha*=control?bladeAlpha:1;drawGrip(g,cache,rig,h,false);g.restore();
+    drawBlade(g,api,look,rig,h,bladeAlpha);
+    g.save();g.globalAlpha*=control?bladeAlpha:1;drawGrip(g,cache,rig,h,true);g.restore();
+    const handAlpha=smooth(Math.max(rig.gesture,rig.support)*2);
+    if(handAlpha<.999){g.save();g.globalAlpha*=1-handAlpha;drawMesh(g,cache,rig,h,4);g.restore();}
+    if(handAlpha>.001)drawFreeHand(g,cache,rig,h,{gesture:mix(rig.gesture,3,rig.support),alpha:handAlpha});
     if(sample.m&&cache.eye&&typeof api.eyeAura==='function'){
       const eye=rig.map(cache.eye);api.eyeAura(g,eye.x*h,eye.y*h,h,time,{fx:sample.m.fx,elapsed:sample.m.elapsed});
     }
@@ -445,22 +619,26 @@
     lastFrame=record;lastFrames.set(a,record);return true;
   };
   window.characterMotion=Object.freeze({
-    version:1,
+    version:2,
     frame:actor=>actor?(lastFrames.get(actor)||null):lastFrame,
     // Pure pose access is useful to compare anticipation/contact/recovery
     // without changing player state or advancing combat timers.
     sample:(actor,time)=>samplePose(actor,time),
     drawPreview(g,look,options={}){
       const api=window.gameArt;if(!ready(api))return false;
-      const {x=0,y=0,h=300,time=0,fx,elapsed=0,first=.65,lastHit=first,duration=2.8,hits=1,interval=.2,hideWeapon=false}=options;
-      const actor={anim:fx?'cast':'idle',animT:elapsed,busy:!!fx,ph:0,hurtT:0,martialMotion:fx?{fx,elapsed,first,lastHit,duration,hits,interval}:null};
+      const {x=0,y=0,h=300,time=0,fx,id,elapsed=0,first=.65,lastHit=first,duration=2.8,hits=1,interval=.2,hideWeapon=false,facing=1}=options;
+      const actor={anim:fx?'cast':'idle',animT:elapsed,busy:!!fx,ph:0,hurtT:0,martialMotion:fx?{fx,id,elapsed,first,lastHit,duration,hits,interval}:null};
       const size=h*(window.artDirection?.settings?.().characterScale||1);
-      renderPose(g,api,look,fx==='rebirth'?rebirthSample(elapsed/duration):samplePose(actor,time),x,y,size,1,time,hideWeapon||fx==='rebirth');return true;
+      renderPose(g,api,look,fx==='rebirth'?rebirthSample(elapsed/duration):samplePose(actor,time),x,y,size,facing,time,hideWeapon||fx==='rebirth');return true;
     },
     clearCache:()=>caches.clear(),
     landmarks(look){
       const api=window.gameArt;if(!ready(api))return null;const c=buildCache(api,look);
       return {grip:{...c.grip},rightHand:{...c.rightGrip},leftShoulder:{...c.leftShoulder},rightShoulder:{...c.rightShoulder},eye:c.eye?{...c.eye}:null};
+    },
+    poseLandmarks(look,actor,time=0){
+      const api=window.gameArt;if(!ready(api))return null;const c=buildCache(api,look),sample=samplePose(actor,time),rig=skin(c,sample,time);
+      return {pose:sample.p,grip:rig.grip,wrist:rig.wrist,rightHand:rig.rightHand,rightWrist:rig.rightWrist,elbows:rig.elbows,feet:rig.feet,bladeDirection:{x:Math.sin(rig.sword),y:-Math.cos(rig.sword)}};
     },
     stats:()=>({cachedLooks:caches.size,last:lastFrame})
   });
