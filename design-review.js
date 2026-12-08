@@ -57,7 +57,11 @@ const combos=[
  {id:200,name:'혈천붕괴',realm:3,type:'연환식',fx:'combo',order:[3,4,6],desc:'일섬으로 기세를 끊고, 연참으로 혈인을 새긴 뒤 마장으로 한꺼번에 터뜨린다.'},
  {id:201,name:'흑룡승천',realm:5,type:'연환식',fx:'dragon',order:[7,8,9],desc:'달을 그리듯 모은 검기가 용의 흐름을 이루고, 마지막 검강이 위로 솟구친다.'},
  {id:202,name:'무간검옥',realm:7,type:'연환식',fx:'prison',order:[12,11,13],desc:'군림으로 가둔 공간에 어검을 세우고, 마지막 무형검으로 결계를 닫는다.'},
- {id:203,name:'천하귀일',realm:10,type:'연환식',fx:'final',order:[15,16,17],desc:'의지가 표적을 정하고 공간이 갈라진 뒤, 모든 마기가 한 점으로 돌아온다.'}
+ {id:203,name:'천하귀일',realm:10,type:'연환식',fx:'final',order:[15,16,17],desc:'의지가 표적을 정하고 공간이 갈라진 뒤, 모든 마기가 한 점으로 돌아온다.'},
+ {id:204,name:'혈영난무',realm:2,type:'연환식',fx:'shadowdance',order:[2,1,4],hits:7,first:.42,interval:.1,desc:'잔영 사이로 일곱 겹의 참격이 교차한다.'},
+ {id:205,name:'홍련겁화',realm:5,type:'연환식',fx:'inferno',order:[5,8,10],hits:4,first:.65,interval:.18,desc:'혈인에 잠든 마룡의 숨결을 깨워 홍련의 불기둥을 세운다.'},
+ {id:206,name:'천마어검진',realm:6,type:'연환식',fx:'swordstorm',order:[18,19,11],hits:9,first:.52,interval:.11,desc:'기검과 흑도가 궤도를 겹치며 아홉 차례의 검진을 완성한다.'},
+ {id:207,name:'생사무극',realm:8,type:'연환식',fx:'eclipse',order:[14,13,15],hits:3,first:.82,interval:.2,desc:'생사 두 기운이 맞물리고 심검이 그 중심을 가른다.'}
 ];
 const allArts=[...arts,...minds,...combos];
 let state={robe:9,robeStar:3,weapon:9,weaponStar:3,head:1,hairColor:'black',tab:'look',moving:true};
@@ -66,12 +70,26 @@ for(const k of ['robe','weapon'])state[k]=clamp(Number(state[k])||0,0,9);
 for(const k of ['robeStar','weaponStar'])state[k]=clamp(Number(state[k])||0,0,3);
 state.head=[1,2,3,4,5].includes(state.head)?state.head:1;
 state.hairColor=['black','brown','crimson','silver','white'].includes(state.hairColor)?state.hairColor:'black';state.moving=true;
-const images={},tiles={}, assetUrls={bg:'assets/monastery.webp',parts:'assets/parts.webp',fx:'assets/fx-atlas-v2.webp',capes:'assets/capes.webp',katana:'assets/katana.webp',edges:'assets/edge-weapons.webp',final:'assets/slim-final.webp',heroHead:'assets/hero-head-v2.webp',hairStyles:'assets/hair-styles-v2.webp',beasts:'assets/beasts-v1.webp'};
+const images={},tiles={}, assetUrls={bg:'assets/monastery.webp',warriors:'assets/warriors.webp',parts:'assets/parts.webp',fx:'assets/fx-atlas-v2.webp',capes:'assets/capes.webp',katana:'assets/katana.webp',edges:'assets/edge-weapons.webp',final:'assets/slim-final.webp',heroHead:'assets/hero-head-v2.webp',hairStyles:'assets/hair-styles-v2.webp',beasts:'assets/beasts-v1.webp'};
+assetUrls.signatures='assets/martial-signatures-v1.png';
 for(let i=1;i<=4;i++){assetUrls['robe'+i]=`assets/varied-${i}.webp`;assetUrls['fixed'+i]=`assets/robe-${i}.webp`;}
 function loadImage(key,url){return new Promise(resolve=>{const im=new Image();im.onload=()=>{images[key]=im;resolve()};im.onerror=()=>{console.warn('asset unavailable',url);resolve()};im.src=(window.DESIGN_ASSETS||{})[url]||url;});}
 function tile(key,cols,rows,index,section=null){const cache=[key,cols,rows,index,section].join(':');if(tiles[cache])return tiles[cache];const im=images[key];if(!im)return null;const cw=im.width/cols,ch=im.height/rows;let x=(index%cols)*cw,y=Math.floor(index/cols)*ch,w=cw,h=ch;if(section==='blade'){x+=cw*.63;w=cw*.37;}const c=document.createElement('canvas');c.width=Math.ceil(w);c.height=Math.ceil(h);c.getContext('2d').drawImage(im,x,y,w,h,0,0,c.width,c.height);tiles[cache]=c;return c;}
 function trim(c){if(!c)return null;if(c.trimmed)return c.trimmed;const g=c.getContext('2d'),{data}=g.getImageData(0,0,c.width,c.height);let x0=c.width,y0=c.height,x1=0,y1=0;for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){if(data[(y*c.width+x)*4+3]>90){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);}}if(x1<x0)return c;c.trimmed=document.createElement('canvas');c.trimmed.width=x1-x0+1;c.trimmed.height=y1-y0+1;c.trimmed.getContext('2d').drawImage(c,x0,y0,x1-x0+1,y1-y0+1,0,0,c.trimmed.width,c.trimmed.height);return c.trimmed;}
-function weaponImage(tier,star){if(tier===9&&images.final)return trim(tile('final',4,1,star));if(tier<3)return trim(tile('edges',4,4,star*4+tier));return trim(tile('katana',10,4,star*10+tier,'blade'));}
+function weaponImage(tier,star){
+ const im=tier===9&&images.final?trim(tile('final',4,1,star)):tier<3?trim(tile('edges',4,4,star*4+tier)):trim(tile('katana',10,4,star*10+tier,'blade'));
+ if(im&&!im.gripMount){
+  const data=im.getContext('2d').getImageData(0,0,im.width,im.height).data;let best={width:0,y:im.height*.68,x:im.width*.5};
+  for(let y=Math.floor(im.height*.48);y<im.height*.84;y++){
+   let count=0,sum=0;for(let x=0;x<im.width;x++)if(data[(y*im.width+x)*4+3]>150){count++;sum+=x;}
+   if(count>best.width)best={width:count,y,x:sum/count};
+  }
+  const length=tier===0?.28:tier===1?.42:.47+tier*.007;
+  // Grip just below the guard, not at 90% of the entire image (the pommel).
+  im.gripMount={x:best.x/im.width,y:Math.min(.91,best.y/im.height+.029/length),guard:best.y/im.height};
+ }
+ return im;
+}
 function restoreMissingHands(source,tier,star){
  if((star!==2&&!(star===1&&(tier===5||tier===7)))||tier>=9||source.handsRestored)return;
  source.handsRestored=true;
@@ -193,9 +211,9 @@ function outfit(g,tier,star,head,x,y,h,t=0,attack=0,weaponTier=null,weaponStar=s
    const eyeX=hx+hw*.635,eyeY=hy+hh*.475;
    if(weaponTier!==null&&typeof drawEyeAura==='function')drawEyeAura(g,eyeX,eyeY,h,t);
   }
-  if(weaponTier!==null){const sword=weaponImage(weaponTier,weaponStar);if(sword){const len=h*(weaponTier===0?.28:weaponTier===1?.42:.47+weaponTier*.007),sw=len*sword.width/sword.height,grip=im.skinGrip;g.save();g.translate(grip?(grip[0]-.5)*w:-h*.16,grip?(grip[1]-1)*h:-h*.49);g.rotate(-.58+Math.max(0,Math.min(1,attack))*.18);
+  if(weaponTier!==null){const sword=weaponImage(weaponTier,weaponStar);if(sword){const len=h*(weaponTier===0?.28:weaponTier===1?.42:.47+weaponTier*.007),sw=len*sword.width/sword.height,grip=im.skinGrip,mount=sword.gripMount;g.save();g.translate(grip?(grip[0]-.5)*w:-h*.16,grip?(grip[1]-1)*h-h*.014:-h*.504);g.rotate(-2.42+Math.max(0,Math.min(1,attack))*.18);
    if(weaponTier>=3){g.shadowColor='rgba(204,218,220,.75)';g.shadowBlur=Math.max(.5,h*.0015);}
-   g.drawImage(sword,-sw*.5,-len*.90,sw,len);g.restore();}}
+   g.drawImage(sword,-sw*(mount?.x??.5),-len*(mount?.y??.74),sw,len);g.restore();}}
   for(let strip=0;strip<24;strip++){const v=strip/24,sway=Math.sin(t*2.1+v*3)*Math.max(0,v-.42)*h*.006;g.drawImage(im.skinOverlay,0,im.height*v,im.width,im.height/24,-w*.5+sway,-h+v*h,w,h/24+.3);}
  g.restore();
 }

@@ -1,6 +1,6 @@
 'use strict';
 function playRebirthScene(){state.moving=true;queue=[{art:{id:300,name:'환골탈태',type:'경지',fx:'rebirth'},duration:6.2}];nextEffect();}
-window.playBeastScene=(kind,index)=>{state.moving=true;queue=[{art:{id:400+index,name:['현무','기린','청룡','봉황'][index],type:'신수',fx:'beast',kind,index},duration:kind==='hunt'?7.5:5.2}];nextEffect();};
+window.playBeastScene=(kind,index)=>{state.moving=true;queue=[{art:{id:400+index,name:['현무','기린','청룡','봉황'][index],type:'신수',fx:'beast',kind,index},duration:kind==='hunt'?7.8:kind==='absorb'?7.4:5.8}];nextEffect();};
 const rebirthButton=document.createElement('button');rebirthButton.textContent='환골탈태';rebirthButton.id='rebirthPreview';rebirthButton.onclick=playRebirthScene;document.querySelector('.stage-actions').appendChild(rebirthButton);
 function cinematicBackdrop(){g.clearRect(0,0,900,850);if(images.bg){g.globalAlpha=.24;g.drawImage(images.bg,-140,-10,1180,850);g.globalAlpha=1;}const fade=g.createRadialGradient(450,410,40,450,410,560);fade.addColorStop(0,'#14161b30');fade.addColorStop(1,'#07090df5');g.fillStyle=fade;g.fillRect(0,0,900,850);}
 function softRing(x,y,r,color,alpha=1){g.save();g.globalAlpha=alpha;g.strokeStyle=color;g.lineWidth=2;g.shadowColor=color;g.shadowBlur=18;g.beginPath();g.ellipse(x,y,r,r*.28,0,0,Math.PI*2);g.stroke();g.restore();}
@@ -20,32 +20,35 @@ function drawControlledSwords(a,t){
 }
 function renderCinematicScene(){
  if(!effect||!['rebirth','beast'].includes(effect.art.fx))return false;
- cinematicBackdrop();const t=effect.t;
+ cinematicBackdrop();const t=effect.t,p=clamp(t/effect.duration),visual=window.beastVisual,ground=680,characterScale=window.artDirection?.settings?.().characterScale||1,look={robe:state.robe,robeStar:state.robeStar,head:state.head,hairColor:state.hairColor,weapon:state.weapon,weaponStar:state.weaponStar};
+ const hero=(x,y,h,options={})=>{g.fillStyle='rgba(0,0,0,.55)';g.beginPath();g.ellipse(x,ground+3,h*characterScale*.25,10,0,0,Math.PI*2);g.fill();if(window.characterMotion?.drawPreview)characterMotion.drawPreview(g,look,{x,y,h,time:t,...options});else outfit(g,state.robe,state.robeStar,state.head,x,y,h,t,0,options.hideWeapon?null:state.weapon,state.weaponStar);};
+ g.fillStyle='#090e15';g.beginPath();g.moveTo(0,ground-25);g.lineTo(900,ground-25);g.lineTo(900,850);g.lineTo(0,850);g.fill();g.strokeStyle='#8994a510';for(let j=0;j<14;j++){g.beginPath();g.moveTo(450+(j-6.5)*45,ground-25);g.lineTo(450+(j-6.5)*145,850);g.stroke();}
  if(effect.art.fx==='rebirth'){
-  const rise=ease((t-.6)/1.6)*(1-ease((t-4.7)/1.2)),lift=rise*48;
-  g.fillStyle=`rgba(0,0,0,${.48-rise*.2})`;g.beginPath();g.ellipse(450,650,100-rise*20,13,0,0,Math.PI*2);g.fill();
-  if(t>1){for(let j=0;j<3;j++)softRing(450,650-j*90*rise,70+j*33+Math.sin(t*2+j)*6,j===2?'#a9d8e3':'#822a43',rise*.6);}
-  outfit(g,state.robe,state.robeStar,state.head,450,650-lift,455,t*.65,Math.sin(t*1.4)*.13,null);
-  if(t>1.6&&t<4.2){const q=clamp((t-1.6)/2.6);for(let j=0;j<9;j++){const theta=j*2.4+t*.8;fx(5,450+Math.cos(theta)*(45+q*150),400+Math.sin(theta)*170,100+q*100,170,theta,envelope(q)*.27);} }
-  if(t>3.3){const q=clamp((t-3.3)/2.4);auraOrb(450,415,90+q*130,'#c9e5ed',envelope(q)*.28);softRing(450,650,60+ease(q)*330,'#d3ebef',envelope(q));for(let j=0;j<45;j++){const a=j*2.399,r=30+((t*35+j*11)%190);g.fillStyle=`rgba(224,242,244,${envelope(q)*.7})`;g.fillRect(450+Math.cos(a)*r,610-((t*70+j*23)%370),1.6,3);}}
-  $('#caption').textContent=t<1.5?'깨달음':t<4.5?'환골탈태':'경지 돌파';$('#caption').style.opacity=envelope(t/6.2);
- }else{
-  const {index,kind}=effect.art,colors=['#3ba7bd','#e2c58a','#768aee','#e35941'],color=colors[index],beast=trim(tile('beasts',4,1,index));
-  const heroX=kind==='absorb'?340:265,phase=(t%3.6),attack=kind==='hunt'&&phase>1.4&&phase<2.3,charge=attack?Math.sin((phase-1.4)/.9*Math.PI):0;
-  let bx=650-charge*145,by=620-(index>1?40+Math.sin(t*2)*16:Math.abs(Math.sin(t*3))*5),size=index===0?300:330;
-  g.fillStyle='#0008';g.beginPath();g.ellipse(heroX,650,90,12,0,0,Math.PI*2);g.fill();
-  const dodge=attack?Math.sin(charge*Math.PI)*-28:0;
-  outfit(g,state.robe,state.robeStar,state.head,heroX+dodge,650,385,t,charge*.2,kind==='absorb'?null:state.weapon,state.weaponStar);
-  if(beast){g.save();let alpha=1;if(kind==='absorb')alpha=1-ease((t-1.5)/2.5);else if(kind==='ability')alpha=envelope(t/5.2)*.65;g.globalAlpha=alpha;const w=size*beast.width/beast.height;g.translate(bx,by);g.rotate(index>1?Math.sin(t*2)*.035:charge*.05);g.drawImage(beast,-w/2,-size,w,size);g.restore();}
-  if(kind==='hunt'){
-   if(phase<1.4){softRing(heroX,645,40+phase*25,color,phase*.55);auraOrb(bx,by-130,50,color,phase*.3);}
-   if(attack){const hit=ease((phase-1.4)/.9);if(index===0){softRing(bx,635,50+hit*220,color,Math.sin(hit*Math.PI));fx(2,heroX,540,210,220,0,Math.sin(hit*Math.PI)*.6);}if(index===1){fx(3,bx,450,300,170,-.2,Math.sin(hit*Math.PI)*.8);}if(index===2){for(let j=0;j<4;j++){g.strokeStyle=color;g.lineWidth=3;g.beginPath();g.moveTo(heroX-50+j*40,180);g.lineTo(heroX-20+j*35,330);g.lineTo(heroX-45+j*40,420);g.lineTo(heroX+j*25,630);g.stroke();}}if(index===3){fx(5,heroX+80,480,350,350,t,Math.sin(hit*Math.PI));fx(2,heroX,580,300,240,0,Math.sin(hit*Math.PI)*.6);}}
-   if(phase>2.4){const q=(phase-2.4)/1.2;fx(0,480+ease(q)*120,450,380,240,-.7,envelope(q));}
-  }else if(kind==='absorb'){
-   const q=clamp((t-.6)/3.8);for(let j=0;j<38;j++){const u=(q+j/38)%1,x=bx+(heroX-bx)*ease(u),y=400+Math.sin(u*Math.PI*3+j)*65*(1-u);auraOrb(x,y,4+u*4,color,envelope(q)*.7);}auraOrb(heroX,455,70,color,envelope(q)*.4);softRing(heroX,650,40+q*120,color,envelope(q));
-  }else{
-   const q=clamp((t-.5)/3.5);if(index===0){softRing(heroX,500,120,color,envelope(q));auraOrb(heroX,470,140,color,envelope(q)*.22);}else if(index===1){for(let j=0;j<4;j++)softRing(heroX,640-j*60,70+j*12,color,envelope(q)*.6);}else if(index===2){drawControlledSwords({art:{fx:'flying'},duration:5.2},t);fx(3,600,420,400,330,-.3,envelope(q));}else{fx(5,heroX,440,440,470,t*.4,envelope(q)*.8);fx(2,620,470,300,350,0,envelope(q));}
-  }
+  const h=380,visualHeight=h*characterScale,r=visual?.ritualPose(p)||{lift:Math.sin(p*Math.PI)*.12},opts={progress:p,x:450,ground,height:visualHeight};
+  visual?.rebirth(g,{...opts,layer:'back'});hero(450,ground-r.lift*visualHeight,h,{fx:'rebirth',elapsed:t,duration:effect.duration,hideWeapon:true});visual?.rebirth(g,{...opts,layer:'front'});
+  $('#caption').textContent=p<.16?'깨달음':p<.72?'환골탈태':p<.88?'탈각':'경지 돌파';$('#caption').style.opacity=envelope(p);return true;
  }
- return true;
+ const {index,kind}=effect.art,color=visual?.colors[index][0]||'#afcbd3',heroX=kind==='absorb'?280:220,heroHeight=kind==='absorb'?300:200,beastHeight=[490,520,540,540][index];
+ const drawBeast=(options)=>{if(visual)return visual.draw(g,images.beasts,index,{height:beastHeight,time:t,...options});const im=trim(tile('beasts',4,1,index));if(!im)return;g.save();g.globalAlpha=options.alpha??1;g.drawImage(im,options.x-beastHeight*im.width/im.height/2,options.ground-beastHeight,beastHeight*im.width/im.height,beastHeight);g.restore();};
+ if(kind==='hunt'){
+  const local=t%3.9,phase=local<.55?'approach':local<1.7?'telegraph':local<2.3?'strike':'recover',pt=phase==='approach'?local:phase==='telegraph'?local-.55:phase==='strike'?local-1.7:local-2.3;
+  const approach=ease(local/.55),charge=phase==='strike'?Math.sin(clamp(pt/.6)*Math.PI*.5):phase==='recover'?1-ease(pt/.9):0,bx=670-approach*45-charge*130,lift=index>1?ease((local-.55)/1.15)*(1-ease((local-2.3)/.8))*35:0;
+  const options={index,phase,phaseT:pt,time:t,x:bx,targetX:heroX,ground,height:beastHeight};visual?.attack(g,{...options,layer:'back'});
+  drawBeast({x:bx,ground:ground-lift,phase,phaseT:pt});
+  const counter=phase==='recover'?clamp((pt-.08)/1.30):0,defend=phase==='strike'?Math.sin(clamp(pt/.6)*Math.PI):0;
+  hero(heroX-defend*20+Math.sin(counter*Math.PI)*35,ground,heroHeight,{fx:counter>0?'slash':undefined,elapsed:counter*1.3,first:.58,lastHit:.58,duration:1.3,hideWeapon:false});
+  visual?.attack(g,{...options,layer:'front'});
+  if(counter>.30&&counter<.75){const q=clamp((counter-.30)/.45);fx(0,420+ease(q)*190,ground-170,330,240,-.6,envelope(q)*.72);}
+  $('#caption').textContent=phase==='telegraph'?'전조':phase==='strike'?['철갑 진각','정화 돌진','청룡 낙뢰','봉황 강하'][index]:phase==='recover'?'반격':'';
+ }else if(kind==='absorb'){
+  const sourceX=695,sourceY=ground-190,fade=1-ease((p-.16)/.30);if(fade>0)drawBeast({x:sourceX,ground,height:beastHeight*.9,time:t*.3,phase:'fallen',phaseT:1.1,alpha:fade*.73});
+  const q=clamp((p-.15)/.85),pose=visual?.ritualPose(q)||{lift:0},lift=pose.lift*heroHeight*characterScale*.35,opts={index,progress:p,x:heroX,ground,height:heroHeight*characterScale,sourceX,sourceY,lift};visual?.absorb(g,{...opts,layer:'back'});
+  hero(heroX,ground-lift,heroHeight,{fx:'rebirth',elapsed:q,duration:1,hideWeapon:true});visual?.absorb(g,{...opts,layer:'front'});
+  $('#caption').textContent=p<.24?'정수 분리':p<.66?'영맥 순환':p<.84?'정수 흡수':'각인';
+ }else{
+  const opts={index,progress:p,time:t,x:heroX,targetX:650,ground,height:heroHeight*characterScale};drawBeast({x:heroX+120,ground:ground-10,height:beastHeight*.88,phase:p<.28?'telegraph':'strike',phaseT:clamp((p-.28)/.4)*.6,alpha:envelope(p)*.24});visual?.power(g,{...opts,layer:'back',impact:p>.80});
+  hero(heroX,ground,heroHeight,{fx:index===2?'flying':'palm',elapsed:p*2,first:.7,lastHit:.7,duration:2,hideWeapon:index!==2});visual?.power(g,{...opts,layer:'front',impact:p>.80});
+  $('#caption').textContent=['현무 수호반격','기린 정화','청룡 뇌격','봉황 홍염'][index];
+ }
+ $('#caption').style.opacity=envelope(p);return true;
 }
